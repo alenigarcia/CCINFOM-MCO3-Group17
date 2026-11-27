@@ -112,7 +112,7 @@ CREATE TABLE contacts (
 -- and reason. Closure is administrative, not proof of delivery or any outcome.
 -- Resolve, cancel or hand over pending arrangements on episode closure. Late
 -- recording of a legitimate earlier event remains distinguishable by recorddt.
--- Appointment booking must follow enrolment and not follow schedat. Referral-
+-- Appointment booking must follow enrolment and not follow schedat. referral-
 -- linked bookings agree on episode/facility and follow referral issuance.
 -- A rescheduled appointment remains historical; the replacement is a new row.
 -- This initial design records replacement links in remarks, not a dedicated FK.
@@ -128,7 +128,7 @@ CREATE TABLE contacts (
 -- attendance before booking or after episode closure without reviewed correction.
 -- Provider/evidence references identify an accepted attendance source, not
 -- clinical findings or verified professional-license information.
--- Referral purpose is supplied by the authorized source, not generated advice.
+-- referral purpose is supplied by the authorized source, not generated advice.
 -- Issued means recorded, Arranged means an appointment exists, Received means
 -- linked attendance has been recorded. It does NOT mean document delivery.
 -- Cancelled referrals retain explanation; issuing does not prove service receipt.
