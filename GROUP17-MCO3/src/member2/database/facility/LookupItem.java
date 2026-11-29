@@ -1,4 +1,4 @@
-package facility;
+package member2.database.facility;
 
 public class LookupItem {
     private String code;

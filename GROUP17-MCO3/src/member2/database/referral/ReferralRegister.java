@@ -1,11 +1,10 @@
 
-package referral;
+package member2.database.referral;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 import javax.swing.table.DefaultTableModel;
-import java.util.ArrayList;
 
 public class ReferralRegister extends JFrame {
 
@@ -176,7 +175,7 @@ public class ReferralRegister extends JFrame {
         if (episodeCombo.getSelectedItem() == null
                 || facilityCombo.getSelectedItem() == null) {
 
-            JOptionPane.showMessageDialog(this, "No eligible pregnancy episode or active facility is available.");
+            JOptionPane.showMessageDialog(this, "No eligible pregnancy episode or active member2.database.facility is available.");
             return;
         }
 
@@ -206,19 +205,19 @@ public class ReferralRegister extends JFrame {
             return;
         }
 
-        //referral cannot predate episode enrollment
+        //member2.database.referral cannot predate episode enrollment
         if (issueDate.isBefore(enrollmentDate)) {
             JOptionPane.showMessageDialog(this,
-                    "The referral issue date cannot be earlier than the pregnancy enrollment date.\n"
+                    "The member2.database.referral issue date cannot be earlier than the pregnancy enrollment date.\n"
                             + "Enrollment Date: " + enrollmentDate);
             return;
         }
 
-        //check for duplicate referral reference
+        //check for duplicate member2.database.referral reference
         String refNo = refNoField.getText().trim();
 
         if (referralDAO.referralExists(refNo)) {
-            JOptionPane.showMessageDialog(this, "This referral reference already exists. Please enter a unique reference.");
+            JOptionPane.showMessageDialog(this, "This member2.database.referral reference already exists. Please enter a unique reference.");
             return;
         }
 
@@ -242,7 +241,7 @@ public class ReferralRegister extends JFrame {
             JOptionPane.showMessageDialog(this, "Referral successfully added!");
             loadReferrals();
         } else {
-            JOptionPane.showMessageDialog(this, "Unable to add referral. Check the console for details.");
+            JOptionPane.showMessageDialog(this, "Unable to add member2.database.referral. Check the console for details.");
         }
     }
 
@@ -251,7 +250,7 @@ public class ReferralRegister extends JFrame {
         int selectedRow = referralTable.getSelectedRow();
 
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a referral first.");
+            JOptionPane.showMessageDialog(this, "Please select a member2.database.referral first.");
             return;
         }
 
@@ -296,7 +295,7 @@ public class ReferralRegister extends JFrame {
         int selectedRow = referralTable.getSelectedRow();
 
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a referral first.");
+            JOptionPane.showMessageDialog(this, "Please select a member2.database.referral first.");
             return;
         }
 
@@ -365,7 +364,7 @@ public class ReferralRegister extends JFrame {
 
         if (selectedRow == -1) {
             JOptionPane.showMessageDialog(this,
-                    "Please select a referral to delete.");
+                    "Please select a member2.database.referral to delete.");
             return;
         }
 
@@ -373,7 +372,7 @@ public class ReferralRegister extends JFrame {
 
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "Are you sure this referral is an erroneous record?\n"
+                "Are you sure this member2.database.referral is an erroneous record?\n"
                         + "This action cannot be undone.\n\n"
                         + "Referral: " + refNo,
                 "Confirm Referral Deletion",
@@ -389,13 +388,13 @@ public class ReferralRegister extends JFrame {
             loadReferrals();
         } else {
             JOptionPane.showMessageDialog(this,
-                    "Cannot delete this referral.\n"
+                    "Cannot delete this member2.database.referral.\n"
                             + "It may have linked appointments or an error occurred.");
         }
     }
 
 
-    //stores database reference separately from  display label
+    //stores member2.database reference separately from  display label
     private static class ChoiceItem {
 
         private final String id;

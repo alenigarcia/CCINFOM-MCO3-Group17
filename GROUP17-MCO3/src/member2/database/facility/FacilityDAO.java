@@ -1,5 +1,5 @@
-package facility;
-import database.DBconnection;
+package member2.database.facility;
+import member2.database.DBconnection;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -91,7 +91,7 @@ public class FacilityDAO {
         return facilities;
     }
 
-    //gets referrals and appts linked to a facility for coordination tracking
+    //gets referrals and appts linked to a member2.database.facility for coordination tracking
     public List<String> getLinkedCoordinationReferences(String facNo) {
         List<String> references = new ArrayList<>();
         String sql = """
@@ -196,7 +196,7 @@ public class FacilityDAO {
         }
     }
 
-    //add new facility
+    //add new member2.database.facility
     public boolean addFacility(Facility facility) {
         String sql = """
                 INSERT INTO facilities
@@ -245,7 +245,7 @@ public class FacilityDAO {
         }
     }
 
-    //chec if facility has linked appts and referrals. true if ya to prevent deleting
+    //chec if member2.database.facility has linked appts and referrals. true if ya to prevent deleting
     public boolean hasLinkedRecords(String facNo) {
         String sql = """
                 SELECT
@@ -271,7 +271,7 @@ public class FacilityDAO {
         return true;
     }
 
-    //get active facility types for dropdown
+    //get active member2.database.facility types for dropdown
     public List<LookupItem> getFacilityTypes(){
         List<LookupItem> facilityTypes = new ArrayList<>();
 

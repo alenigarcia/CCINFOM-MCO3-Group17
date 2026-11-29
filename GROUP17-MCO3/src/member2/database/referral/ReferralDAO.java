@@ -1,7 +1,7 @@
 
-package referral;
+package member2.database.referral;
 
-import database.DBconnection;
+import member2.database.DBconnection;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -123,7 +123,7 @@ public class ReferralDAO {
     }
 
 
-    //add new referral
+    //add new member2.database.referral
     public boolean addReferral(Referral referral) {
 
         String sql = """
@@ -213,7 +213,7 @@ public class ReferralDAO {
     }
 
 
-    //check if a referral reference alr exists
+    //check if a member2.database.referral reference alr exists
     public boolean referralExists(String refNo) {
 
         String sql = """
@@ -265,7 +265,7 @@ public class ReferralDAO {
     }
 
 
-    //check whether a referral can move to a requested state
+    //check whether a member2.database.referral can move to a requested state
     public boolean isValidReferralState(String refNo, String newState) {
 
         String sql = """
@@ -345,7 +345,7 @@ public class ReferralDAO {
         return false;
     }
 
-    //ud referral state and remarks
+    //ud member2.database.referral state and remarks
     public boolean updateReferralState(
             String refNo,
             String newState,

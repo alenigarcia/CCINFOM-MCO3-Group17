@@ -1,4 +1,4 @@
-package database;
+package member2.database;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -22,7 +22,7 @@ public class DBconnection {
             config.load(file);
 
         } catch (IOException e) {
-            throw new SQLException("Could not load database configuration.", e);
+            throw new SQLException("Could not load member2.database configuration.", e);
         }
 
         String user = config.getProperty("db.user");

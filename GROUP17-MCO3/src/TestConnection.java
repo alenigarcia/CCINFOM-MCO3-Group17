@@ -1,4 +1,4 @@
-import database.DBconnection;
+import member2.database.DBconnection;
 import java.sql.Connection;
 import java.sql.SQLException;
 

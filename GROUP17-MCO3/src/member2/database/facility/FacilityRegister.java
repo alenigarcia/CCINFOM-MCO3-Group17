@@ -1,5 +1,5 @@
 
-package facility;
+package member2.database.facility;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -36,7 +36,7 @@ public class FacilityRegister extends JFrame {
 
         JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
 
-        searchPanel.add(new JLabel("Search facility:"));
+        searchPanel.add(new JLabel("Search member2.database.facility:"));
         searchPanel.add(searchField);
         searchPanel.add(searchButton);
         searchPanel.add(clearButton);
@@ -116,7 +116,7 @@ public class FacilityRegister extends JFrame {
 
         // refresh table
         refreshButton.addActionListener(e -> loadFacilities());
-        // add facility
+        // add member2.database.facility
         addButton.addActionListener(e -> showAddFacilityForm());
         //edit
         editButton.addActionListener(e -> showEditFacilityForm());
@@ -147,12 +147,12 @@ public class FacilityRegister extends JFrame {
         JComboBox<LookupItem> cityCombo = new JComboBox<>();
         JComboBox<String> stateCombo = new JComboBox<>(new String[]{"Active", "Inactive"});
 
-        //load facility types from database
+        //load member2.database.facility types from member2.database
         for (LookupItem type : facilityDAO.getFacilityTypes()) {
             typeCombo.addItem(type);
         }
 
-        //load cities from database
+        //load cities from member2.database
         for (LookupItem city : facilityDAO.getCities()) {
             cityCombo.addItem(city);
         }
@@ -188,7 +188,7 @@ public class FacilityRegister extends JFrame {
         if (typeCombo.getItemCount() == 0 || cityCombo.getItemCount() == 0) {
             JOptionPane.showMessageDialog(
                     this,
-                    "Unable to load facility types or cities.",
+                    "Unable to load member2.database.facility types or cities.",
                     "Error",
                     JOptionPane.ERROR_MESSAGE
             );
@@ -223,7 +223,7 @@ public class FacilityRegister extends JFrame {
 
         LookupItem selectedCity = (LookupItem) cityCombo.getSelectedItem();
 
-        //create facility object
+        //create member2.database.facility object
         Facility facility = new Facility(
                 refField.getText().trim(),
                 nameField.getText().trim(),
@@ -235,7 +235,7 @@ public class FacilityRegister extends JFrame {
                 (String) stateCombo.getSelectedItem()
         );
 
-        //save to database
+        //save to member2.database
         if (facilityDAO.addFacility(facility)) {
 
             JOptionPane.showMessageDialog(
@@ -247,7 +247,7 @@ public class FacilityRegister extends JFrame {
         } else {
             JOptionPane.showMessageDialog(
                     this,
-                    "Unable to add facility. Check the reference number and database details.",
+                    "Unable to add member2.database.facility. Check the reference number and member2.database details.",
                     "Error",
                     JOptionPane.ERROR_MESSAGE
             );
@@ -255,22 +255,22 @@ public class FacilityRegister extends JFrame {
     }
     private void showEditFacilityForm() {
 
-        //check if a facility is selected
+        //check if a member2.database.facility is selected
         int selectedRow = facilityTable.getSelectedRow();
 
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a facility to edit.");
+            JOptionPane.showMessageDialog(this, "Please select a member2.database.facility to edit.");
             return;
         }
 
-        //get selected facility reference
+        //get selected member2.database.facility reference
         String facNo = tableModel.getValueAt(selectedRow, 0).toString();
 
-        //retrieve saved facility details
+        //retrieve saved member2.database.facility details
         Facility facility = facilityDAO.getFacilityById(facNo);
 
         if (facility == null) {
-            JOptionPane.showMessageDialog(this, "Unable to retrieve facility details.");
+            JOptionPane.showMessageDialog(this, "Unable to retrieve member2.database.facility details.");
             return;
         }
 
@@ -288,7 +288,7 @@ public class FacilityRegister extends JFrame {
         JComboBox<String> stateCombo =
                 new JComboBox<>(new String[]{"Active", "Inactive"});
 
-        //load facility types
+        //load member2.database.facility types
         for (LookupItem type : facilityDAO.getFacilityTypes()) {
             typeCombo.addItem(type);
 
@@ -354,7 +354,7 @@ public class FacilityRegister extends JFrame {
         LookupItem selectedType = (LookupItem) typeCombo.getSelectedItem();
         LookupItem selectedCity = (LookupItem) cityCombo.getSelectedItem();
 
-        //create updated facility object
+        //create updated member2.database.facility object
         Facility updatedFacility = new Facility(
                 facNo,
                 nameField.getText().trim(),
@@ -366,14 +366,14 @@ public class FacilityRegister extends JFrame {
                 (String) stateCombo.getSelectedItem()
         );
 
-        // ud database
+        // ud member2.database
         if (facilityDAO.updateFacility(updatedFacility)) {
 
             JOptionPane.showMessageDialog(this, "Facility successfully updated!");
             loadFacilities();
         } else {
 
-            JOptionPane.showMessageDialog(this, "Unable to update facility. Please check the database details.",
+            JOptionPane.showMessageDialog(this, "Unable to update member2.database.facility. Please check the member2.database details.",
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -383,11 +383,11 @@ public class FacilityRegister extends JFrame {
         int selectedRow = facilityTable.getSelectedRow();
 
         if(selectedRow == -1){
-            JOptionPane.showMessageDialog(this, "Please select a facility to delete.");
+            JOptionPane.showMessageDialog(this, "Please select a member2.database.facility to delete.");
             return;
         }
 
-        //get facility ref and name
+        //get member2.database.facility ref and name
         String facNo = tableModel.getValueAt(selectedRow, 0).toString();
         String facName = tableModel.getValueAt(selectedRow, 1).toString();
 
@@ -395,7 +395,7 @@ public class FacilityRegister extends JFrame {
         if(facilityDAO.hasLinkedRecords(facNo)){
             JOptionPane.showMessageDialog(
                     this,
-                    "This facility cannot be deleted because it has linked appointments or referrals.\n\n"
+                    "This member2.database.facility cannot be deleted because it has linked appointments or referrals.\n\n"
                             + "You may mark it as Inactive instead.",
                     "Deletion Not Allowed", JOptionPane.WARNING_MESSAGE);
             return;
@@ -403,7 +403,7 @@ public class FacilityRegister extends JFrame {
         //confirm erroneous
         int confirm = JOptionPane.showConfirmDialog(
                 this,
-                "Are you sure this is an erroneous facility record?\n\n"
+                "Are you sure this is an erroneous member2.database.facility record?\n\n"
                         + "Reference: " + facNo + "\n"
                         + "Facility: " + facName
                         + "\n\nThis action cannot be undone.",
@@ -419,19 +419,19 @@ public class FacilityRegister extends JFrame {
             loadFacilities();
         } else{
             JOptionPane.showMessageDialog(
-                    this, "Unable to delete facility.",
+                    this, "Unable to delete member2.database.facility.",
                     "Error", JOptionPane.ERROR_MESSAGE
             );
         }
 
     }
 
-    //view facility
+    //view member2.database.facility
     private void showFacilityDetails() {
         int selectedRow = facilityTable.getSelectedRow();
 
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a facility first.");
+            JOptionPane.showMessageDialog(this, "Please select a member2.database.facility first.");
             return;
         }
 
@@ -455,7 +455,7 @@ public class FacilityRegister extends JFrame {
         details.append("State: ")
                 .append(tableModel.getValueAt(selectedRow, 7));
 
-        //get the selected facility reference
+        //get the selected member2.database.facility reference
         String facNo = tableModel.getValueAt(selectedRow, 0).toString();
 
         //retrieve linked referrals and appointments

@@ -1,5 +1,5 @@
 
-package referral;
+package member2.database.referral;
 
 public class Referral {
 
