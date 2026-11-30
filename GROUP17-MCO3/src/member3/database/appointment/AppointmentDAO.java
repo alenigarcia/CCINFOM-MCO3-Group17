@@ -136,7 +136,7 @@ public class AppointmentDAO {
 
     // Check booking dates and the selected references.
 
-    private void validate(Connection c, Appointment a) throws SQLException {
+    private void validate(Connection c, Appointment a, Appointment old) throws SQLException {
         require(a.getApptNo() != null && !a.getApptNo().isBlank() && a.getApptNo().length() <= 24, "Enter a reference of 1\u201324 characters.");
         require(a.getRemarks() == null || a.getRemarks().length() <= 500, "Remarks exceed 500 characters.");
         require(a.getBookedAt() != null && a.getSchedAt() != null && !a.getBookedAt().isAfter(a.getSchedAt()), "Booking cannot follow scheduled time.");
@@ -145,9 +145,16 @@ public class AppointmentDAO {
         require(p != null && "Monitoring".equals(p[1]), "Select a monitoring episode.");
         require(!a.getBookedAt().toLocalDate().isBefore(((java.sql.Date)p[0]).toLocalDate()), "Booking precedes enrolment.");
         Object[] f = one(c, "SELECT facstat FROM facilities WHERE fac_no=? FOR UPDATE", a.getFacNo());
-        require(f != null && "Active".equals(f[0]), "Select an active facility.");
+        require(f != null, "Facility not found.");
+        // Earlier bookings can keep their saved facility even if it is now inactive.
+        if (old == null || !Objects.equals(old.getFacNo(), a.getFacNo())) {
+            require("Active".equals(f[0]), "Select an active facility.");
+        }
         Object[] s = one(c, "SELECT active FROM services WHERE svc_code=? FOR UPDATE", a.getSvcCode());
-        require(s != null && (Boolean.TRUE.equals(s[0]) || "1".equals(s[0].toString())), "Select an active service.");
+        require(s != null, "Service not found.");
+        if (old == null || !Objects.equals(old.getSvcCode(), a.getSvcCode())) {
+            require(Boolean.TRUE.equals(s[0]) || "1".equals(String.valueOf(s[0])), "Select an active service.");
+        }
         if (a.getRefNo() != null) {
             Object[] r = one(c, "SELECT preg_no,fac_no,refdate,refstat FROM referrals WHERE ref_no=? FOR UPDATE", a.getRefNo());
             require(r != null && a.getPregNo().equals(r[0]) && a.getFacNo().equals(r[1]) && !"Cancelled".equals(r[3]), "Referral must match episode and facility and not be cancelled.");
@@ -156,7 +163,7 @@ public class AppointmentDAO {
     }
 
     private void insert(Connection c, Appointment a) throws SQLException {
-        validate(c, a);
+        validate(c, a, null);
         write(c, "INSERT INTO appointments(appt_no,preg_no,fac_no,bookedat,schedat,svc_code,ref_no,apptstat,remarks) VALUES(?,?,?,?,?,?,?,'Scheduled',?)", a.getApptNo(), a.getPregNo(), a.getFacNo(), a.getBookedAt(), a.getSchedAt(), a.getSvcCode(), a.getRefNo(), a.getRemarks());
         sync(c, a.getRefNo());
     }
@@ -203,7 +210,7 @@ public class AppointmentDAO {
                 return;
             }
             noEvidence(c, old);
-            validate(c, a);
+            validate(c, a, old);
             require(Arrays.asList("Scheduled", "Missed", "Cancelled").contains(a.getState()), "Use reschedule or Member 4 attendance workflow.");
             if (!"Scheduled".equals(a.getState())) {
                 require(a.getRemarks() != null && !a.getRemarks().isBlank(), "Record the confirmed outcome reason.");
