@@ -2,6 +2,7 @@
 package member2.database.referral;
 
 import member2.database.DBconnection;
+import java.sql.Types;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -59,47 +60,72 @@ public class ReferralDAO {
         return referrals;
     }
 
-
-    // Search referrals
+    //search referrals using keyword and issuedate range
     public List<Object[]> searchReferrals(String keyword) {
+        return searchReferrals(keyword, null, null);
+    }
+
+    public List<Object[]> searchReferrals(
+            String keyword,
+            java.time.LocalDate startDate,
+            java.time.LocalDate endDate) {
 
         List<Object[]> referrals = new ArrayList<>();
+
         String sql = """
-            SELECT r.ref_no,
-                   r.preg_no,
-                   w.woman_no,
-                   f.facname,
-                   r.refdate,
-                   r.purpose,
-                   r.issuedby,
-                   r.refstat,
-                   r.remarks
-            FROM referrals r
-            JOIN pregnancies p ON r.preg_no = p.preg_no
-            JOIN women w ON p.woman_no = w.woman_no
-            JOIN facilities f ON r.fac_no = f.fac_no
-            WHERE r.ref_no LIKE ?
-               OR r.preg_no LIKE ?
-               OR w.woman_no LIKE ?
-               OR f.facname LIKE ?
-               OR f.fac_no LIKE ?
-               OR r.refstat LIKE ?
-                OR r.refdate LIKE ?
-            ORDER BY r.refdate DESC, r.ref_no
-            """;
+        SELECT r.ref_no,
+               r.preg_no,
+               w.woman_no,
+               f.facname,
+               r.refdate,
+               r.purpose,
+               r.issuedby,
+               r.refstat,
+               r.remarks
+        FROM referrals r
+        JOIN pregnancies p ON r.preg_no = p.preg_no
+        JOIN women w ON p.woman_no = w.woman_no
+        JOIN facilities f ON r.fac_no = f.fac_no
+        WHERE (
+            r.ref_no LIKE ?
+            OR r.preg_no LIKE ?
+            OR w.woman_no LIKE ?
+            OR f.facname LIKE ?
+            OR f.fac_no LIKE ?
+            OR r.refstat LIKE ?
+        )
+        AND (? IS NULL OR r.refdate >= ?)
+        AND (? IS NULL OR r.refdate <= ?)
+        ORDER BY r.refdate DESC, r.ref_no
+        """;
 
         try (Connection connection = DBconnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            String searchValue = "%" + keyword.trim() + "%";
+            String searchValue = "%" + (keyword == null ? "" : keyword.trim()) + "%";
 
-            for (int i = 1; i <= 7; i++) {
+            for (int i = 1; i <= 6; i++) {
                 statement.setString(i, searchValue);
+            }
+
+            if (startDate == null) {
+                statement.setNull(7, Types.DATE);
+                statement.setNull(8, Types.DATE);
+            } else {
+                statement.setDate(7, java.sql.Date.valueOf(startDate));
+                statement.setDate(8, java.sql.Date.valueOf(startDate));
+            }
+
+            if (endDate == null) {
+                statement.setNull(9, Types.DATE);
+                statement.setNull(10, Types.DATE);
+            } else {
+                statement.setDate(9, java.sql.Date.valueOf(endDate));
+                statement.setDate(10, java.sql.Date.valueOf(endDate));
             }
 
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
-
                     Object[] row = {
                             rs.getString("ref_no"),
                             rs.getString("preg_no"),
@@ -111,6 +137,7 @@ public class ReferralDAO {
                             rs.getString("refstat"),
                             rs.getString("remarks")
                     };
+
                     referrals.add(row);
                 }
             }
@@ -123,7 +150,9 @@ public class ReferralDAO {
     }
 
 
+
     //add new member2.database.referral
+
     public boolean addReferral(Referral referral) {
 
         String sql = """
@@ -269,129 +298,159 @@ public class ReferralDAO {
     public boolean isValidReferralState(String refNo, String newState) {
 
         String sql = """
-            SELECT
-                CASE
-                    WHEN ? = 'Issued' THEN
-                        NOT EXISTS (
-                            SELECT 1
-                            FROM appointments
-                            WHERE ref_no = ?
-                        )
+        SELECT
+            CASE
+                WHEN ? = 'Issued' THEN
+                    NOT EXISTS (
+                        SELECT 1
+                        FROM appointments a
+                        WHERE a.ref_no = r.ref_no
+                    )
 
-                    WHEN ? = 'Arranged' THEN
-                        EXISTS (
-                            SELECT 1
-                            FROM appointments a
-                            JOIN referrals r ON a.ref_no = r.ref_no
-                            WHERE a.ref_no = ?
-                              AND a.preg_no = r.preg_no
-                              AND a.fac_no = r.fac_no
-                              AND a.apptstat <> 'Cancelled'
-                        )
+                WHEN ? = 'Arranged' THEN
+                    EXISTS (
+                        SELECT 1
+                        FROM appointments a
+                        WHERE a.ref_no = r.ref_no
+                          AND a.preg_no = r.preg_no
+                          AND a.fac_no = r.fac_no
+                          AND a.apptstat <> 'Cancelled'
+                    )
 
-                    WHEN ? = 'Received' THEN
-                        EXISTS (
-                            SELECT 1
-                            FROM appointments a
-                            JOIN referrals r ON a.ref_no = r.ref_no
-                            JOIN contacts c ON c.appt_no = a.appt_no
-                            WHERE a.ref_no = ?
-                              AND a.preg_no = r.preg_no
-                              AND a.fac_no = r.fac_no
-                              AND c.preg_no = r.preg_no
-                              AND c.contype = 'ServiceAttendance'
-                        )
+                WHEN ? = 'Received' THEN
+                    EXISTS (
+                        SELECT 1
+                        FROM appointments a
+                        JOIN contacts c ON c.appt_no = a.appt_no
+                        WHERE a.ref_no = r.ref_no
+                          AND a.preg_no = r.preg_no
+                          AND a.fac_no = r.fac_no
+                          AND c.preg_no = r.preg_no
+                          AND c.contype = 'ServiceAttendance'
+                    )
 
-                    WHEN ? = 'Cancelled' THEN
-                        NOT EXISTS (
-                            SELECT 1
-                            FROM appointments
-                            WHERE ref_no = ?
-                              AND apptstat IN ('Scheduled', 'Rescheduled')
-                        )
-                        AND NOT EXISTS (
-                            SELECT 1
-                            FROM appointments a
-                            JOIN contacts c ON c.appt_no = a.appt_no
-                            WHERE a.ref_no = ?
-                              AND c.contype = 'ServiceAttendance'
-                        )
+                WHEN ? = 'Cancelled' THEN
+                    NOT EXISTS (
+                        SELECT 1
+                        FROM appointments a
+                        WHERE a.ref_no = r.ref_no
+                          AND a.apptstat IN ('Scheduled', 'Rescheduled')
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM appointments a
+                        JOIN contacts c ON c.appt_no = a.appt_no
+                        WHERE a.ref_no = r.ref_no
+                          AND c.contype = 'ServiceAttendance'
+                    )
 
-                    ELSE FALSE
-                END AS valid_state
-            """;
+                ELSE FALSE
+            END AS valid_state
+
+        FROM referrals r
+        WHERE r.ref_no = ?
+        """;
 
         try (Connection connection = DBconnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, newState);
-            statement.setString(2, refNo);
+            statement.setString(2, newState);
             statement.setString(3, newState);
-            statement.setString(4, refNo);
-            statement.setString(5, newState);
-            statement.setString(6, refNo);
-            statement.setString(7, newState);
-            statement.setString(8, refNo);
-            statement.setString(9, refNo);
+            statement.setString(4, newState);
+            statement.setString(5, refNo);
 
             try (ResultSet rs = statement.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getBoolean("valid_state");
-                }
+                return rs.next() && rs.getBoolean("valid_state");
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
         }
+
         return false;
     }
 
-    //ud member2.database.referral state and remarks
-    public boolean updateReferralState(
-            String refNo,
-            String newState,
-            String remarks) {
 
-        //cancellation requires an explanation
+    // Update referral details with stale-save protection
+    public boolean updateReferral(
+            String refNo,
+            String newDate,
+            String newPurpose,
+            String newIssuer,
+            String newState,
+            String newRemarks,
+            String oldDate,
+            String oldPurpose,
+            String oldIssuer,
+            String oldState,
+            String oldRemarks) {
+
+        // Cancellation requires an explanation
         if ("Cancelled".equals(newState)
-                && (remarks == null || remarks.trim().isEmpty())) {
+                && (newRemarks == null || newRemarks.trim().isEmpty())) {
             return false;
         }
 
-        //verify the requested state is supported by actual records
-        if (!isValidReferralState(refNo, newState)) {
+        // Validate only when the referral state is changed
+        if (!newState.equals(oldState)
+                && !isValidReferralState(refNo, newState)) {
             return false;
         }
 
         String sql = """
-            UPDATE referrals
-            SET refstat = ?, remarks = ?
-            WHERE ref_no = ?
-            """;
+        UPDATE referrals
+        SET refdate = ?,
+            purpose = ?,
+            issuedby = ?,
+            refstat = ?,
+            remarks = ?
+        WHERE ref_no = ?
+          AND refdate = ?
+          AND purpose = ?
+          AND issuedby = ?
+          AND refstat = ?
+          AND COALESCE(remarks, '') = ?
+        """;
 
         try (Connection connection = DBconnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
-            statement.setString(1, newState);
-            statement.setString(2, remarks);
-            statement.setString(3, refNo);
+            statement.setDate(1,
+                    java.sql.Date.valueOf(java.time.LocalDate.parse(newDate)));
+            statement.setString(2, newPurpose);
+            statement.setString(3, newIssuer);
+            statement.setString(4, newState);
+            statement.setString(5, newRemarks);
+            statement.setString(6, refNo);
 
-            return statement.executeUpdate() > 0;
+            statement.setDate(7,
+                    java.sql.Date.valueOf(java.time.LocalDate.parse(oldDate)));
+            statement.setString(8, oldPurpose);
+            statement.setString(9, oldIssuer);
+            statement.setString(10, oldState);
+            statement.setString(11, oldRemarks);
 
-        } catch (SQLException e) {
+            return statement.executeUpdate() == 1;
+
+        } catch (SQLException | java.time.format.DateTimeParseException e) {
             e.printStackTrace();
             return false;
         }
     }
 
+
     //check can delete
     public boolean canDeleteReferral(String refNo) {
+
         String sql = """
-        SELECT
-            NOT EXISTS (
-                SELECT 1
-                FROM appointments
-                WHERE ref_no = ?
-            )
+        SELECT NOT EXISTS (
+            SELECT 1
+            FROM appointments a
+            WHERE a.ref_no = r.ref_no
+        ) AS no_appointments
+        FROM referrals r
+        WHERE r.ref_no = ?
         """;
 
         try (Connection connection = DBconnection.getConnection();
@@ -400,8 +459,9 @@ public class ReferralDAO {
             statement.setString(1, refNo);
 
             try (ResultSet rs = statement.executeQuery()) {
-                return rs.next() && rs.getBoolean(1);
+                return rs.next() && rs.getBoolean("no_appointments");
             }
+
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

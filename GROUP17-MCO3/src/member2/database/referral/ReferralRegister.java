@@ -14,6 +14,8 @@ public class ReferralRegister extends JFrame {
     private JTextField searchField;
     private JButton searchButton;
     private JButton clearButton;
+    private JTextField startDateField;
+    private JTextField endDateField;
 
     public ReferralRegister() {
         setTitle("Supporting Referrals");
@@ -53,51 +55,102 @@ public class ReferralRegister extends JFrame {
 
         addButton.addActionListener(e -> showAddReferralForm());
         editButton.addActionListener(e -> showEditReferralForm());
-
+        deleteButton.addActionListener(e -> deleteSelectedReferral());
         refreshButton.addActionListener(e -> loadReferrals());
-        searchField = new JTextField(20);
+
+        searchField = new JTextField(15);
+        startDateField = new JTextField(10);
+        endDateField = new JTextField(10);
+
         searchButton = new JButton("Search");
         clearButton = new JButton("Clear");
 
-        JPanel buttonPanel = new JPanel();
+        // Search panel
+        JPanel searchPanel = new JPanel();
 
-        buttonPanel.add(searchField);
-        buttonPanel.add(searchButton);
-        buttonPanel.add(clearButton);
-        buttonPanel.add(addButton);
-        buttonPanel.add(refreshButton);
-        buttonPanel.add(viewButton);
-        buttonPanel.add(editButton);
-        buttonPanel.add(deleteButton);
+        searchPanel.add(new JLabel("Keyword:"));
+        searchPanel.add(searchField);
 
-        add(buttonPanel, BorderLayout.NORTH);
+        searchPanel.add(new JLabel("Issue Date From:"));
+        searchPanel.add(startDateField);
+
+        searchPanel.add(new JLabel("Issue Date To:"));
+        searchPanel.add(endDateField);
+
+        searchPanel.add(searchButton);
+        searchPanel.add(clearButton);
+
+// Action buttons panel
+        JPanel actionPanel = new JPanel();
+
+        actionPanel.add(addButton);
+        actionPanel.add(refreshButton);
+        actionPanel.add(viewButton);
+        actionPanel.add(editButton);
+        actionPanel.add(deleteButton);
+
+// Combine both panels
+        JPanel topPanel = new JPanel(new BorderLayout());
+
+        topPanel.add(searchPanel, BorderLayout.NORTH);
+        topPanel.add(actionPanel, BorderLayout.SOUTH);
+
+        add(topPanel, BorderLayout.NORTH);
         add(scrollPane, BorderLayout.CENTER);
 
         loadReferrals();
-
         setVisible(true);
         searchButton.addActionListener(e -> {
             String keyword = searchField.getText().trim();
+            String startText = startDateField.getText().trim();
+            String endText = endDateField.getText().trim();
+
+            java.time.LocalDate startDate = null;
+            java.time.LocalDate endDate = null;
+
+            try {
+                if (!startText.isEmpty()) {
+                    startDate = java.time.LocalDate.parse(startText);
+                }
+
+                if (!endText.isEmpty()) {
+                    endDate = java.time.LocalDate.parse(endText);
+                }
+
+                if (startDate != null && endDate != null
+                        && startDate.isAfter(endDate)) {
+                    JOptionPane.showMessageDialog(this,
+                            "Start date cannot be later than end date.");
+                    return;
+                }
+
+            } catch (java.time.format.DateTimeParseException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Please enter dates in YYYY-MM-DD format.");
+                return;
+            }
+
+            List<Object[]> results =
+                    referralDAO.searchReferrals(keyword, startDate, endDate);
 
             tableModel.setRowCount(0);
-
-            List<Object[]> results = referralDAO.searchReferrals(keyword);
 
             for (Object[] referral : results) {
                 tableModel.addRow(referral);
             }
 
             if (results.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "No referrals found matching your search.");
+                JOptionPane.showMessageDialog(this,
+                        "No referrals found matching your search.");
             }
         });
 
         clearButton.addActionListener(e -> {
             searchField.setText("");
+            startDateField.setText("");
+            endDateField.setText("");
             loadReferrals();
         });
-        viewButton.addActionListener(e -> showReferralDetails());
-        deleteButton.addActionListener(e -> deleteSelectedReferral());
     }
 
     private void showAddReferralForm() {
@@ -182,23 +235,23 @@ public class ReferralRegister extends JFrame {
 
         //validate date format
         java.time.LocalDate issueDate;
-
         try {
-            issueDate = java.time.LocalDate.parse(
-                    dateField.getText().trim()
-            );
+            issueDate = java.time.LocalDate.parse(dateField.getText().trim());
         } catch (java.time.format.DateTimeParseException e) {
             JOptionPane.showMessageDialog(this, "Please enter the date in YYYY-MM-DD format.");
             return;
         }
+        //referral issue date cannot be in the future
+        if (issueDate.isAfter(java.time.LocalDate.now())) {
+            JOptionPane.showMessageDialog(this, "The referral issue date cannot be in the future.");
+            return;
+        }
 
         //get selected pregnancy episode
-        ChoiceItem selectedEpisode =
-                (ChoiceItem) episodeCombo.getSelectedItem();
+        ChoiceItem selectedEpisode = (ChoiceItem) episodeCombo.getSelectedItem();
 
         //retrieve enrollment date
-        java.time.LocalDate enrollmentDate =
-                referralDAO.getPregnancyEnrollmentDate(selectedEpisode.id);
+        java.time.LocalDate enrollmentDate = referralDAO.getPregnancyEnrollmentDate(selectedEpisode.id);
 
         if (enrollmentDate == null) {
             JOptionPane.showMessageDialog(this, "Unable to retrieve the pregnancy enrollment date.");
@@ -290,106 +343,200 @@ public class ReferralRegister extends JFrame {
                 "Referral Details", JOptionPane.INFORMATION_MESSAGE);
     }
 
+
     private void showEditReferralForm() {
 
         int selectedRow = referralTable.getSelectedRow();
 
         if (selectedRow == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a member2.database.referral first.");
+            JOptionPane.showMessageDialog(this,
+                    "Please select a referral first.");
             return;
         }
 
-        String refNo = tableModel.getValueAt(selectedRow, 0).toString();
+        int modelRow = referralTable.convertRowIndexToModel(selectedRow);
 
-        String currentState =
-                tableModel.getValueAt(selectedRow, 7).toString();
+        // Original referral information
+        String refNo = tableModel.getValueAt(modelRow, 0).toString();
+        String pregNo = tableModel.getValueAt(modelRow, 1).toString();
 
-        String currentRemarks =
-                tableModel.getValueAt(selectedRow, 8) == null
-                        ? ""
-                        : tableModel.getValueAt(selectedRow, 8).toString();
+        String oldDate = tableModel.getValueAt(modelRow, 4).toString();
+        String oldPurpose = tableModel.getValueAt(modelRow, 5).toString();
+        String oldIssuer = tableModel.getValueAt(modelRow, 6).toString();
+        String oldState = tableModel.getValueAt(modelRow, 7).toString();
+
+        String oldRemarks = tableModel.getValueAt(modelRow, 8) == null
+                ? ""
+                : tableModel.getValueAt(modelRow, 8).toString();
+
+        // Editable fields
+        JTextField dateField = new JTextField(oldDate, 15);
+        JTextField purposeField = new JTextField(oldPurpose, 15);
+        JTextField issuerField = new JTextField(oldIssuer, 15);
+        JTextArea remarksArea = new JTextArea(oldRemarks, 3, 15);
 
         String[] states = {"Issued", "Arranged", "Received", "Cancelled"};
 
         JComboBox<String> stateCombo = new JComboBox<>(states);
-        stateCombo.setSelectedItem(currentState);
+        stateCombo.setSelectedItem(oldState);
 
-        JTextArea remarksArea = new JTextArea(currentRemarks, 3, 20);
-
+        // Form layout
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 8));
 
         form.add(new JLabel("Referral Reference:"));
         form.add(new JLabel(refNo));
 
-        form.add(new JLabel("New State:"));
+        form.add(new JLabel("Pregnancy Episode:"));
+        form.add(new JLabel(pregNo));
+
+        form.add(new JLabel("Issue Date (YYYY-MM-DD):"));
+        form.add(dateField);
+
+        form.add(new JLabel("Purpose:"));
+        form.add(purposeField);
+
+        form.add(new JLabel("Issued By:"));
+        form.add(issuerField);
+
+        form.add(new JLabel("State:"));
         form.add(stateCombo);
 
         form.add(new JLabel("Remarks:"));
         form.add(new JScrollPane(remarksArea));
 
         int choice = JOptionPane.showConfirmDialog(
-                this, form, "Edit Referral",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE
+                this,
+                form,
+                "Edit Referral",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
         );
 
         if (choice != JOptionPane.OK_OPTION) {
             return;
         }
 
+        // New values
+        String newDate = dateField.getText().trim();
+        String newPurpose = purposeField.getText().trim();
+        String newIssuer = issuerField.getText().trim();
         String newState = stateCombo.getSelectedItem().toString();
         String newRemarks = remarksArea.getText().trim();
 
-        if (newState.equals("Cancelled") && newRemarks.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Please provide a cancellation explanation.");
+        // Required fields
+        if (newDate.isEmpty() || newPurpose.isEmpty()
+                || newIssuer.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Please complete all required fields.");
             return;
         }
 
-        boolean success = referralDAO.updateReferralState(refNo, newState, newRemarks);
+        // Validate date
+        java.time.LocalDate issueDate;
+
+        try {
+            issueDate = java.time.LocalDate.parse(newDate);
+        } catch (java.time.format.DateTimeParseException e) {
+            JOptionPane.showMessageDialog(this,
+                    "Please enter the date in YYYY-MM-DD format.");
+            return;
+        }
+
+        if (issueDate.isAfter(java.time.LocalDate.now())) {
+            JOptionPane.showMessageDialog(this,
+                    "The referral issue date cannot be in the future.");
+            return;
+        }
+
+        java.time.LocalDate enrollmentDate =
+                referralDAO.getPregnancyEnrollmentDate(pregNo);
+
+        if (enrollmentDate == null || issueDate.isBefore(enrollmentDate)) {
+            JOptionPane.showMessageDialog(this,
+                    "The issue date cannot be earlier than the pregnancy enrollment date.");
+            return;
+        }
+
+        // Cancellation requires remarks
+        if ("Cancelled".equals(newState) && newRemarks.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Please provide a cancellation explanation.");
+            return;
+        }
+
+        // Save changes with stale-save protection
+        boolean success = referralDAO.updateReferral(
+                refNo,
+                newDate,
+                newPurpose,
+                newIssuer,
+                newState,
+                newRemarks,
+                oldDate,
+                oldPurpose,
+                oldIssuer,
+                oldState,
+                oldRemarks
+        );
 
         if (success) {
-            JOptionPane.showMessageDialog(this, "Referral successfully updated!");
+            JOptionPane.showMessageDialog(this,
+                    "Referral successfully updated!");
             loadReferrals();
-
         } else {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "The requested state change could not be completed. "
-                            + "Check linked appointments, attendance records, "
-                            + "and cancellation requirements."
-            );
+            JOptionPane.showMessageDialog(this,
+                    "Update failed. The referral may have been modified "
+                            + "by another user, or the requested state is invalid.",
+                    "Update Failed",
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
+
     private void deleteSelectedReferral() {
+
         int selectedRow = referralTable.getSelectedRow();
 
         if (selectedRow == -1) {
             JOptionPane.showMessageDialog(this,
-                    "Please select a member2.database.referral to delete.");
+                    "Please select a referral to delete.");
             return;
         }
 
-        String refNo = tableModel.getValueAt(selectedRow, 0).toString();
+        int modelRow = referralTable.convertRowIndexToModel(selectedRow);
 
-        int confirm = JOptionPane.showConfirmDialog(
+        String refNo = tableModel.getValueAt(modelRow, 0).toString();
+
+        int confirmation = JOptionPane.showConfirmDialog(
                 this,
-                "Are you sure this member2.database.referral is an erroneous record?\n"
-                        + "This action cannot be undone.\n\n"
-                        + "Referral: " + refNo,
+                "You are about to delete referral " + refNo + ".\n\n"
+                        + "Before proceeding, confirm that:\n"
+                        + "1. This referral is a verified erroneous record.\n"
+                        + "2. It has no preservation requirement.\n"
+                        + "3. You understand that deletion cannot be undone.\n\n"
+                        + "Do you confirm all three conditions?",
                 "Confirm Referral Deletion",
-                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
         );
 
-        if (confirm != JOptionPane.YES_OPTION) {
+        if (confirmation != JOptionPane.YES_OPTION) {
             return;
         }
 
         if (referralDAO.deleteReferral(refNo)) {
-            JOptionPane.showMessageDialog(this, "Referral deleted successfully.");
-            loadReferrals();
-        } else {
+
             JOptionPane.showMessageDialog(this,
-                    "Cannot delete this member2.database.referral.\n"
-                            + "It may have linked appointments or an error occurred.");
+                    "Referral deleted successfully.");
+
+            loadReferrals();
+
+        } else {
+
+            JOptionPane.showMessageDialog(this,
+                    "Referral cannot be deleted.\n"
+                            + "It may have linked appointments, or the record may no longer exist.",
+                    "Deletion Not Allowed",
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
 

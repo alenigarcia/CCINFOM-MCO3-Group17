@@ -58,7 +58,7 @@ public class FacilityDAO {
                 OR f.address LIKE ?
                 OR c.cityname LIKE ?
                 OR f.contact LIKE ?
-                OR f.facstat LIKE ?
+                OR LOWER(f.facstat) = LOWER(?)
                 ORDER BY f.facname, f.fac_no
                 """;
         try (Connection connection = DBconnection.getConnection();
@@ -66,9 +66,10 @@ public class FacilityDAO {
 
             String search = "%" + keyword.trim() + "%";
 
-            for (int i = 1; i <= 7; i++) {
+            for (int i = 1; i <= 6; i++) {
                 statement.setString(i, search);
             }
+            statement.setString(7, keyword.trim());
 
             try (ResultSet rs = statement.executeQuery()) {
                 while (rs.next()) {
