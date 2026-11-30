@@ -1,7 +1,7 @@
-package member1.report;
+package member1.database.report;
 
-import member1.episode.EpisodeRegister;
-import member1.woman.WomanDAO;
+import member1.database.episode.EpisodeRegister;
+import member1.database.woman.WomanDAO;
 import member2.database.DBconnection;
 
 import javax.swing.*;
@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-import static member1.report.WomanEpisodeReportDAO.*;
+import static member1.database.report.WomanEpisodeReportDAO.*;
 
 public class WomanEpisodeReport extends JFrame {
 
@@ -33,7 +33,7 @@ public class WomanEpisodeReport extends JFrame {
     public WomanEpisodeReport() {
         setTitle("Registered Women and Episode Enrolment");
         setSize(1200, 700);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
 

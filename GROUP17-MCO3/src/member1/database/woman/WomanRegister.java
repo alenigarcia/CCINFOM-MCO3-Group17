@@ -1,7 +1,7 @@
-package member1.woman;
+package member1.database.woman;
 
 import member2.database.DBconnection;
-import static member1.woman.WomanDAO.*;
+import static member1.database.woman.WomanDAO.*;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -26,7 +26,7 @@ public class WomanRegister extends JFrame {
     public WomanRegister() {
         setTitle("Woman Registration");
         setSize(1200, 650);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 
         // main panel
@@ -417,7 +417,7 @@ public class WomanRegister extends JFrame {
         try (Connection con = DBconnection.getConnection()){
             String error = updateWoman(con, womanNo, lastname, firstname, midname, birthdt,
                     address, brgy.code, phone, regdate, regstat,
-                    w.getLastname(), w.getFirstname(), w.getAddress());
+                    w);
 
             if (error != null){
                 JOptionPane.showMessageDialog(this, error + " Nothing was saved.", "Error", JOptionPane.ERROR_MESSAGE);
@@ -445,14 +445,16 @@ public class WomanRegister extends JFrame {
         try (Connection con = DBconnection.getConnection()){
 
             // a woman with episodes cannot be deleted
-            if (!listEpisodesRefs(con, womanNo).isEmpty()){
+            List<String[]> episodes = listEpisodesRefs(con, womanNo);
+            if (!episodes.isEmpty()){
                 JOptionPane.showMessageDialog(
-                        this, "This registration cannot be deleted because she has pregnancy episodes.\n\n" + "You may change her registration state to Inactive or MovedOut instead.", "Deletion Not Allowed", JOptionPane.WARNING_MESSAGE);
+                        this, "This registration cannot be deleted because she has " + episodes.size()
+                                + " pregnancy episode(s).\n\n" + "You may change her registration state to Inactive or MovedOut instead.", "Deletion Not Allowed", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
             int confirm = JOptionPane.showConfirmDialog(
-                    this, "Are you sure you want to delete this registration?\n\n"
+                    this, "Are you sure this is an erroneous registration?\n\n"
                             + "Reference: " + womanNo + "\n"
                             + "Name: " + name
                             + "\n\nThis action cannot be undone.",

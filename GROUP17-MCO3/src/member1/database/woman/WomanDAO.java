@@ -1,4 +1,4 @@
-package member1.woman;
+package member1.database.woman;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -279,7 +279,7 @@ public class WomanDAO {
     public static String updateWoman(Connection db_con, String woman_no, String lastname, String firstname,
                               String midname, LocalDate birthdt, String address, String brgy_code,
                               String phone, LocalDate regdate, String regstat,
-                              String oldLast, String oldFirst, String oldAddress) throws SQLException{
+                              Woman old) throws SQLException{
         // required values
         if(isBlank(woman_no)) return "Woman reference code is required.";
         if(isBlank(lastname)) return "Family name is required.";
@@ -313,7 +313,9 @@ public class WomanDAO {
         String query =  "UPDATE women " +
                         "SET lastname = ?, frstname = ?, midname = ?, birthdt = ?, address = ?, " +
                         "brgycode = ?, phone = ?, regdate = ?, regstat = ? " +
-                        "WHERE woman_no = ? AND lastname = ? AND frstname = ? AND address = ?";
+                        "WHERE woman_no = ? AND lastname = ? AND frstname = ? AND COALESCE(midname,'') = ? " +
+                        "AND birthdt <=> ? AND address = ? AND brgycode = ? AND COALESCE(phone,'') = ? " +
+                        "AND regdate = ? AND regstat = ?";
 
         try(PreparedStatement stmt = db_con.prepareStatement(query)){
             stmt.setString(1, lastname);
@@ -326,9 +328,15 @@ public class WomanDAO {
             stmt.setDate(8, Date.valueOf(regdate));
             stmt.setString(9, regstat);
             stmt.setString(10, woman_no);
-            stmt.setString(11, oldLast);
-            stmt.setString(12, oldFirst);
-            stmt.setString(13, oldAddress);
+            stmt.setString(11, old.getLastname());
+            stmt.setString(12, old.getFirstname());
+            stmt.setString(13, old.getMidname());
+            stmt.setDate(14, old.getBirthdt() == null ? null : Date.valueOf(old.getBirthdt()));
+            stmt.setString(15, old.getAddress());
+            stmt.setString(16, old.getBrgyCode());
+            stmt.setString(17, old.getPhone());
+            stmt.setDate(18, Date.valueOf(old.getRegdate()));
+            stmt.setString(19, old.getRegstat());
             if(stmt.executeUpdate() == 0) return "Her record changed or was not found. Reload and try again.";
         }
         return null;

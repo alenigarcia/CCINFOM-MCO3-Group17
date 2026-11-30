@@ -1,7 +1,7 @@
-package member1.episode;
+package member1.database.episode;
 
-import member1.woman.Woman;
-import member1.woman.WomanDAO;
+import member1.database.woman.Woman;
+import member1.database.woman.WomanDAO;
 import member2.database.DBconnection;
 
 import javax.swing.*;
@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-import static member1.episode.EpisodeDAO.*;
+import static member1.database.episode.EpisodeDAO.*;
 
 public class EpisodeRegister extends JFrame {
     public static final List<String> STATES = List.of("Monitoring", "Transferred", "Closed");
@@ -27,7 +27,7 @@ public class EpisodeRegister extends JFrame {
     public EpisodeRegister() {
         setTitle("Pregnancy Episodes");
         setSize(1100, 600);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 
         // main panel
@@ -201,7 +201,8 @@ public class EpisodeRegister extends JFrame {
             // let the user pick from the matches
             JComboBox<String> choice = new JComboBox<>();
             for (String[] r : rows)
-                choice.addItem(r[0] + " | " + r[1] + ", " + r[2] + " " + r[3] + " | born " + r[4]);
+                choice.addItem(r[0] + " | " + r[1] + ", " + r[2] + " " + r[3] + " | born " + r[4]
+                        + " | " + r[5] + " | " + r[7]);
 
             int result = JOptionPane.showConfirmDialog(this, choice, "Choose the woman",
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -213,6 +214,15 @@ public class EpisodeRegister extends JFrame {
         try (Connection con = DBconnection.getConnection()){
             String woman_no = pickWoman(con);
             if (woman_no == null) { return; }
+
+            // warn if she is not currently Active
+            Woman picked = WomanDAO.getWoman(con, woman_no);
+            if (picked != null && !"Active".equals(picked.getRegstat())) {
+                int go = JOptionPane.showConfirmDialog(this,
+                        "This woman's registration state is " + picked.getRegstat() + ".\nEnrol a new episode anyway?",
+                        "Registration Not Active", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                if (go != JOptionPane.YES_OPTION) { return; }
+            }
 
             // her current barangay and any open episode
             String current = findMonitoring(con, woman_no);
@@ -352,6 +362,9 @@ public class EpisodeRegister extends JFrame {
                 return;
             }
 
+            int pendingAppts = countPendingAppointments(con, preg_no);
+            int pendingRefs = countPendingReferrals(con, preg_no);
+
             JComboBox<String> stateBox = new JComboBox<>(new String[]{"Transferred", "Closed"});
             JTextField dateF = new JTextField(LocalDate.now().toString());
             JTextField reasonF = new JTextField();
@@ -365,8 +378,8 @@ public class EpisodeRegister extends JFrame {
             form.add(dateF);
             form.add(new JLabel("Ending Reason:"));
             form.add(reasonF);
-            form.add(new JLabel("Scheduled appointments and"));
-            form.add(new JLabel("open referrals will be cancelled."));
+            form.add(new JLabel("Will be cancelled:"));
+            form.add(new JLabel(pendingAppts + " appointment(s), " + pendingRefs + " referral(s)"));
 
             int result = JOptionPane.showConfirmDialog(
                     this, form, "Transfer / Close Episode",
@@ -400,7 +413,7 @@ public class EpisodeRegister extends JFrame {
         if (preg_no == null) { return; }
 
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Delete episode " + preg_no + " permanently?",
+                "Is episode " + preg_no + " an erroneous record?\nThis cannot be undone.",
                 "Confirm Delete", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
 
         if (confirm != JOptionPane.YES_OPTION) { return; }

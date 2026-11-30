@@ -1,7 +1,7 @@
-package member1.episode;
+package member1.database.episode;
 
-import member1.woman.Woman;
-import member1.woman.WomanDAO;
+import member1.database.woman.Woman;
+import member1.database.woman.WomanDAO;
 
 import java.sql.*;
 import java.time.LocalDate;
@@ -258,6 +258,30 @@ public class EpisodeDAO {
         return null;
     }
 
+    // counts scheduled appointments that closing would cancel
+    static int countPendingAppointments(Connection db_con, String preg_no) throws SQLException{
+        String query = "SELECT COUNT(*) FROM appointments WHERE preg_no = ? AND apptstat = 'Scheduled'";
+        try(PreparedStatement stmt = db_con.prepareStatement(query)){
+            stmt.setString(1, preg_no);
+            try(ResultSet rs = stmt.executeQuery()){
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
+    // counts issued or arranged referrals that closing would cancel
+    static int countPendingReferrals(Connection db_con, String preg_no) throws SQLException{
+        String query = "SELECT COUNT(*) FROM referrals WHERE preg_no = ? AND refstat IN ('Issued', 'Arranged')";
+        try(PreparedStatement stmt = db_con.prepareStatement(query)){
+            stmt.setString(1, preg_no);
+            try(ResultSet rs = stmt.executeQuery()){
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
     static String closeEpisode(Connection db_con, String preg_no, String newStat,
                                LocalDate closedt, String closersn) throws SQLException {
         // required values
@@ -275,16 +299,18 @@ public class EpisodeDAO {
 
         try {
             // cancel scheduled appointments
-            String apptQuery = "UPDATE appointments SET apptstat = 'Cancelled' " +
-                    "WHERE preg_no = ? AND apptstat = 'Scheduled'";
+            String apptQuery =  "UPDATE appointments SET apptstat = 'Cancelled', " +
+                                "remarks = CONCAT_WS('; ', remarks, 'Closed with the episode') " +
+                                "WHERE preg_no = ? AND apptstat = 'Scheduled'";
             try (PreparedStatement stmt = db_con.prepareStatement(apptQuery)) {
                 stmt.setString(1, preg_no);
                 stmt.executeUpdate();
             }
 
             // cancel issued or arranged referrals
-            String refQuery = "UPDATE referrals SET refstat = 'Cancelled' " +
-                    "WHERE preg_no = ? AND refstat IN ('Issued', 'Arranged')";
+            String refQuery =   "UPDATE referrals SET refstat = 'Cancelled', " +
+                                "remarks = CONCAT_WS('; ', remarks, 'Closed with the episode') " +
+                                "WHERE preg_no = ? AND refstat IN ('Issued', 'Arranged')";
 
             try (PreparedStatement stmt = db_con.prepareStatement(refQuery)) {
                 stmt.setString(1, preg_no);
@@ -317,9 +343,12 @@ public class EpisodeDAO {
     }
 
     static String deleteEpisode(Connection db_con, String preg_no) throws SQLException{
-        if(countLinked(db_con, "appointments", preg_no) > 0 || countLinked(db_con, "referrals", preg_no) > 0
-                || countLinked(db_con, "contacts", preg_no) > 0)
-            return "This episode has appointments, referrals or contacts, so it cannot be deleted.";
+        int appointments = countLinked(db_con, "appointments", preg_no);
+        int referrals = countLinked(db_con, "referrals", preg_no);
+        int contacts = countLinked(db_con, "contacts", preg_no);
+        if(appointments + referrals + contacts > 0)
+            return "This episode has " + appointments + " appointment(s), " + referrals + " referral(s) and "
+                    + contacts + " contact(s), so it cannot be deleted.";
 
         String query =  "DELETE FROM pregnancies " +
                         "WHERE preg_no = ?";

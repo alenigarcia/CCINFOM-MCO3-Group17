@@ -1,4 +1,4 @@
-package member1.episode;
+package member1.database.episode;
 
 import java.time.LocalDate;
 

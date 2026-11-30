@@ -1,4 +1,4 @@
-package member1.woman;
+package member1.database.woman;
 
 import java.time.LocalDate;
 
