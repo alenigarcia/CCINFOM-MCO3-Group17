@@ -3,6 +3,7 @@ package member4.database.contact;
 import java.sql.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
@@ -14,6 +15,17 @@ public class ContactDAO {
 
     public static final List<String> KINDS = List.of("HomeVisit", "Phone", "ServiceAttendance");
     public static final List<String> CALL_OUTCOMES = List.of("Reached", "NoAnswer", "Unavailable");
+
+    // same time zone as member 3, so "now" doesn't depend on the computer's time zone setting
+    public static final ZoneId MANILA = ZoneId.of("Asia/Manila");
+
+    public static LocalDateTime manilaNow() {
+        return LocalDateTime.now(MANILA);
+    }
+
+    public static LocalDate manilaToday() {
+        return LocalDate.now(MANILA);
+    }
 
     // STRICT so a wrong date like 2025-02-30 gets rejected instead of turning into 2025-02-28
     private static final DateTimeFormatter TIME_FORMAT =
@@ -56,12 +68,20 @@ public class ContactDAO {
         return "%" + t + "%";
     }
 
-    // helper function: adds a note to the remarks
-    // remarks can only hold 500 characters, so if it gets too long the oldest part is cut
+    // helper function: adds a note at the end of the remarks (max 500 characters).
+    // if it doesn't fit this returns null and the save is refused. old text is never cut,
+    // because old notes like "Replaced by ..." are the only record of some changes (same as member 3's append)
     static String addRemark(String old, String note) {
-        String text = isBlank(old) ? note : old.trim() + " | " + note;
-        if (text.length() > 500) text = text.substring(text.length() - 500);
+        String text = isBlank(old) ? note : old + " | " + note;
+        if (text.length() > 500) return null;
         return text;
+    }
+
+    // error message when a note doesn't fit in the remarks
+    private static String remarksFull(String what, String ref, String screen) {
+        return "The remarks of " + what + " " + ref + " are full (max 500 characters), so the note for this "
+                + "change doesn't fit. Shorten them in the " + screen + " screen first (keep any \"Replaced by\" note), "
+                + "then try again.";
     }
 
     // episode details that the contact screens need
@@ -643,15 +663,24 @@ public class ContactDAO {
         insertDetails(con, c);
     }
 
-    // attendance accepted: appointment becomes Attended, an Issued/Arranged referral becomes Received
-    private static void markAttended(Connection con, ApptInfo a, String contNo) throws SQLException {
-        if (!a.apptStat.equals("Attended")) {
-            String note = "Attended (contact " + contNo + ")";
-            if (a.apptStat.equals("Missed")) note += ", earlier Missed label corrected";
+    // attendance accepted: appointment becomes Attended, an Issued/Arranged referral becomes Received.
+    // returns an error message (then the caller rolls back) or null if ok
+    private static String markAttended(Connection con, ApptInfo a, String contNo) throws SQLException {
+        if (a.apptStat.equals("Missed")) {
+            // changing a recorded Missed outcome gets a note (a normal Scheduled one doesn't need it,
+            // the service_attendance row already links the contact to the appointment)
+            String remarks = addRemark(a.remarks, "Attended (contact " + contNo + "), earlier Missed label corrected");
+            if (remarks == null) return remarksFull("appointment", a.apptNo, "Appointments");
             String query = "UPDATE appointments SET apptstat = 'Attended', remarks = ? WHERE appt_no = ?";
             try (PreparedStatement ps = con.prepareStatement(query)) {
-                ps.setString(1, addRemark(a.remarks, note));
+                ps.setString(1, remarks);
                 ps.setString(2, a.apptNo);
+                ps.executeUpdate();
+            }
+        } else if (!a.apptStat.equals("Attended")) {
+            String query = "UPDATE appointments SET apptstat = 'Attended' WHERE appt_no = ?";
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                ps.setString(1, a.apptNo);
                 ps.executeUpdate();
             }
         }
@@ -661,62 +690,79 @@ public class ContactDAO {
                 ps.executeUpdate();
             }
         }
+        return null;
     }
 
-    // attendance taken away from an appointment: it goes to the state the user picked (with a remark),
-    // and its referral is not Received anymore unless another appointment still has attendance
-    private static void releaseAppointment(Connection con, String apptNo, String newState, String note)
+    // attendance taken away from an appointment: it goes to the state the user picked (with a note),
+    // and its referral is not Received anymore unless another appointment still has attendance.
+    // both notes are checked first, so if one doesn't fit nothing is changed.
+    // returns an error message (then the caller rolls back) or null if ok
+    private static String releaseAppointment(Connection con, String apptNo, String newState, String note)
             throws SQLException {
         ApptInfo a = getAppointment(con, apptNo);
-        if (a == null) return;
+        if (a == null) return "Appointment " + apptNo + " doesn't exist anymore.";
+        String apptRemarks = addRemark(a.remarks, note);
+        if (apptRemarks == null) return remarksFull("appointment", apptNo, "Appointments");
 
+        // does the referral have to go back from Received?
+        String newRefStat = null;
+        String refRemarks = null;
+        if (a.refNo != null && "Received".equals(a.refStat)) {
+            // is there another appointment of this referral that still has attendance?
+            int otherAttended;
+            String query = "SELECT COUNT(*) FROM appointments x JOIN service_attendance s ON s.appt_no = x.appt_no " +
+                    "WHERE x.ref_no = ? AND x.appt_no <> ?";
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                ps.setString(1, a.refNo);
+                ps.setString(2, apptNo);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    otherAttended = rs.getInt(1);
+                }
+            }
+            if (otherAttended == 0) {
+                // Arranged if it still has a booking that isn't cancelled, otherwise back to Issued
+                int plans;
+                query = "SELECT COUNT(*) FROM appointments WHERE ref_no = ? AND apptstat <> 'Cancelled'";
+                try (PreparedStatement ps = con.prepareStatement(query)) {
+                    ps.setString(1, a.refNo);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        plans = rs.getInt(1);
+                    }
+                }
+                newRefStat = (plans > 0) ? "Arranged" : "Issued";
+
+                String oldRemarks = null;
+                try (PreparedStatement ps = con.prepareStatement("SELECT remarks FROM referrals WHERE ref_no = ?")) {
+                    ps.setString(1, a.refNo);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) oldRemarks = rs.getString("remarks");
+                    }
+                }
+                refRemarks = addRemark(oldRemarks, "No longer Received: " + note);
+                if (refRemarks == null) return remarksFull("referral", a.refNo, "Referrals");
+            }
+        }
+
+        // both notes fit, now save
         String query = "UPDATE appointments SET apptstat = ?, remarks = ? WHERE appt_no = ?";
         try (PreparedStatement ps = con.prepareStatement(query)) {
             ps.setString(1, newState);
-            ps.setString(2, addRemark(a.remarks, note));
+            ps.setString(2, apptRemarks);
             ps.setString(3, apptNo);
             ps.executeUpdate();
         }
-        if (a.refNo == null || !"Received".equals(a.refStat)) return;
-
-        // is there another appointment of this referral that still has attendance?
-        int otherAttended;
-        query = "SELECT COUNT(*) FROM appointments x JOIN service_attendance s ON s.appt_no = x.appt_no " +
-                "WHERE x.ref_no = ? AND x.appt_no <> ?";
-        try (PreparedStatement ps = con.prepareStatement(query)) {
-            ps.setString(1, a.refNo);
-            ps.setString(2, apptNo);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                otherAttended = rs.getInt(1);
+        if (newRefStat != null) {
+            query = "UPDATE referrals SET refstat = ?, remarks = ? WHERE ref_no = ?";
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                ps.setString(1, newRefStat);
+                ps.setString(2, refRemarks);
+                ps.setString(3, a.refNo);
+                ps.executeUpdate();
             }
         }
-        if (otherAttended > 0) return;
-
-        // Arranged if it still has a booking that isn't cancelled, otherwise back to Issued
-        int plans;
-        query = "SELECT COUNT(*) FROM appointments WHERE ref_no = ? AND apptstat <> 'Cancelled'";
-        try (PreparedStatement ps = con.prepareStatement(query)) {
-            ps.setString(1, a.refNo);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                plans = rs.getInt(1);
-            }
-        }
-        String oldRemarks = null;
-        try (PreparedStatement ps = con.prepareStatement("SELECT remarks FROM referrals WHERE ref_no = ?")) {
-            ps.setString(1, a.refNo);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) oldRemarks = rs.getString("remarks");
-            }
-        }
-        query = "UPDATE referrals SET refstat = ?, remarks = ? WHERE ref_no = ?";
-        try (PreparedStatement ps = con.prepareStatement(query)) {
-            ps.setString(1, plans > 0 ? "Arranged" : "Issued");
-            ps.setString(2, addRemark(oldRemarks, "No longer Received: " + note));
-            ps.setString(3, a.refNo);
-            ps.executeUpdate();
-        }
+        return null;
     }
 
     // ---------- create ----------
@@ -727,7 +773,7 @@ public class ContactDAO {
         startTransaction(con);
         try {
             EpisodeInfo ep = isBlank(c.getPregNo()) ? null : getEpisode(con, c.getPregNo());
-            String error = validateFields(c, ep, LocalDateTime.now());
+            String error = validateFields(c, ep, manilaNow());
             if (error == null && contactExists(con, c.getContNo().trim()))
                 error = "Contact ref " + c.getContNo().trim() + " already exists.";
 
@@ -755,7 +801,13 @@ public class ContactDAO {
                 ps.executeUpdate();
             }
             insertDetails(con, c);
-            if (appt != null) markAttended(con, appt, c.getContNo().trim());
+            if (appt != null) {
+                String noteError = markAttended(con, appt, c.getContNo().trim());
+                if (noteError != null) {
+                    con.rollback();   // undo the contact we just inserted
+                    return noteError;
+                }
+            }
 
             con.commit();
             return null;
@@ -793,7 +845,7 @@ public class ContactDAO {
             }
 
             EpisodeInfo ep = getEpisode(con, changed.getPregNo());
-            String error = validateFields(changed, ep, LocalDateTime.now());
+            String error = validateFields(changed, ep, manilaNow());
 
             ApptInfo newAppt = null;
             boolean newLink = false;   // linked to a different appointment than before
@@ -826,12 +878,13 @@ public class ContactDAO {
                 ps.executeUpdate();
             }
 
+            String noteError = null;
             if (!changed.isAttendance()) {
                 replaceDetails(con, changed);
             } else if (original.getApptNo() == null) {
                 // the attendance row was missing, add it now
                 replaceDetails(con, changed);
-                markAttended(con, newAppt, changed.getContNo());
+                noteError = markAttended(con, newAppt, changed.getContNo());
             } else {
                 query = "UPDATE service_attendance SET appt_no = ?, provider = ?, attendrf = ? WHERE cont_no = ?";
                 try (PreparedStatement ps = con.prepareStatement(query)) {
@@ -842,12 +895,16 @@ public class ContactDAO {
                     ps.executeUpdate();
                 }
                 if (moving) {
-                    releaseAppointment(con, original.getApptNo(), oldApptState,
+                    noteError = releaseAppointment(con, original.getApptNo(), oldApptState,
                             "Attendance " + changed.getContNo() + " moved to " + changed.getApptNo().trim()
-                                    + " on " + LocalDate.now() + " (was linked to the wrong appointment)");
+                                    + " on " + manilaToday() + " (was linked to the wrong appointment)");
                     newAppt = getAppointment(con, changed.getApptNo().trim());   // read again, referral may have changed
                 }
-                markAttended(con, newAppt, changed.getContNo());
+                if (noteError == null) noteError = markAttended(con, newAppt, changed.getContNo());
+            }
+            if (noteError != null) {
+                con.rollback();   // undo everything above
+                return noteError;
             }
 
             con.commit();
@@ -897,9 +954,13 @@ public class ContactDAO {
             }
 
             if (saved.getApptNo() != null) {
-                releaseAppointment(con, saved.getApptNo(), apptState,
-                        "Attendance " + saved.getContNo() + " deleted on " + LocalDate.now()
+                String noteError = releaseAppointment(con, saved.getApptNo(), apptState,
+                        "Attendance " + saved.getContNo() + " deleted on " + manilaToday()
                                 + " as an entry error: " + reason.trim());
+                if (noteError != null) {
+                    con.rollback();   // the contact is not deleted
+                    return noteError + " A shorter reason may also fit.";
+                }
             }
             con.commit();
             return null;
