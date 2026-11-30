@@ -2,6 +2,7 @@ package member4.database.contact;
 
 import member2.database.DBconnection;
 import member4.database.contact.ContactDAO.EpisodeInfo;
+import member4.database.report.ContactActivityReport;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -11,7 +12,6 @@ import java.awt.event.MouseEvent;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
@@ -140,6 +140,7 @@ public class ContactRegister extends JFrame {
         JButton viewButton = new JButton("View Details");
         JButton correctButton = new JButton("Correct");
         JButton deleteButton = new JButton("Delete Entry Error");
+        JButton reportButton = new JButton("Report 4");
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         buttonPanel.add(refreshButton);
@@ -147,6 +148,7 @@ public class ContactRegister extends JFrame {
         buttonPanel.add(viewButton);
         buttonPanel.add(correctButton);
         buttonPanel.add(deleteButton);
+        buttonPanel.add(reportButton);
 
         JPanel bottomPanel = new JPanel(new BorderLayout());
         bottomPanel.add(statusLabel, BorderLayout.WEST);
@@ -164,6 +166,8 @@ public class ContactRegister extends JFrame {
         viewButton.addActionListener(e -> showDetails());
         correctButton.addActionListener(e -> showCorrectForm());
         deleteButton.addActionListener(e -> showDeleteForm());
+        // the report window doesn't show itself, so setVisible(true) is needed here
+        reportButton.addActionListener(e -> new ContactActivityReport().setVisible(true));
 
         runSearch(false);
     }
@@ -292,9 +296,9 @@ public class ContactRegister extends JFrame {
                 }
             }
 
-            String now = formatTime(LocalDateTime.now().withSecond(0).withNano(0));
+            String now = formatTime(manilaNow().withSecond(0).withNano(0));
             ContactForm f = new ContactForm(kind, ep, appts);
-            f.refF.setText(nextContactRef(con, LocalDate.now()));
+            f.refF.setText(nextContactRef(con, manilaToday()));
             f.actualF.setText(now);
             f.recordF.setText(now);
             f.workerF.setText(ep.leadWrk);
