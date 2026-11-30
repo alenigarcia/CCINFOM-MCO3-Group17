@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+// report 4 queries
+
 // one row per enrolment barangay + activity kind. dates use the actual activity time (contdt), not recorddt
 // unanswered calls are still counted as activities
 
