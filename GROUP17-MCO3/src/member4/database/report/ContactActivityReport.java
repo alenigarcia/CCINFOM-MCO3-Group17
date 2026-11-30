@@ -8,7 +8,8 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
-// report 4 - recorded coordination activities by enrolment barangay and kind (member 4)
+// report 4 - recorded coordination activities by enrolment barangay and kind 
+// this window does not show itself, always open it with: new ContactActivityReport().setVisible(true)
 public class ContactActivityReport extends JFrame {
 
     private static final String[] KIND_MENU = {
