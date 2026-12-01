@@ -237,15 +237,17 @@ public class EpisodeDAO {
     }
 
     static String correctEpisode(Connection db_con, String preg_no, LocalDate edd, String eddsrc,
-                                 String leadwrk, String remarks) throws SQLException{
+                                 String leadwrk, String remarks, Episode old) throws SQLException{
         // required values
         if(isBlank(leadwrk)) return "Lead worker is required.";
         if(edd != null && isBlank(eddsrc)) return "An estimated delivery date needs its source.";
         if(edd == null && !isBlank(eddsrc)) return "A source was given without an estimated delivery date.";
 
+        // only update if the episode is still as it was when the form was opened
         String query =  "UPDATE pregnancies " +
                 "SET edd = ?, eddsrc = ?, leadwrk = ?, remarks = ? " +
-                "WHERE preg_no = ?";
+                "WHERE preg_no = ? AND edd <=> ? AND eddsrc <=> ? " +
+                "AND leadwrk = ? AND remarks <=> ?";
 
         try(PreparedStatement stmt = db_con.prepareStatement(query)){
             stmt.setDate(1, edd == null ? null : Date.valueOf(edd));
@@ -253,7 +255,13 @@ public class EpisodeDAO {
             stmt.setString(3, leadwrk.trim());
             stmt.setString(4, isBlank(remarks) ? null : remarks.trim());
             stmt.setString(5, preg_no);
-            if(stmt.executeUpdate() == 0) return "No episode has that reference.";
+
+            stmt.setDate(6, old.getEdd() == null ? null : Date.valueOf(old.getEdd()));
+            stmt.setString(7, old.getEddsrc());
+            stmt.setString(8, old.getLeadwrk());
+            stmt.setString(9, old.getRemarks());
+
+            if(stmt.executeUpdate() == 0) return "The episode was changed or not found. Reload and try again.";
         }
         return null;
     }

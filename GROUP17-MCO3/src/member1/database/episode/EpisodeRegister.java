@@ -328,7 +328,7 @@ public class EpisodeRegister extends JFrame {
 
             // save to the database
             String error = correctEpisode(con, preg_no, edd, srcF.getText(),
-                    leadF.getText(), remarksF.getText());
+                    leadF.getText(), remarksF.getText(), ep);
 
             if (error != null) {
                 JOptionPane.showMessageDialog(this, error + "\nNothing was saved.",
