@@ -223,8 +223,8 @@ public class EpisodeDAO {
     // allows the user to see why an episode cannot be deleted and what history it has
     static int countLinked(Connection db_con, String table, String preg_no) throws SQLException{
         String query =  "SELECT COUNT(*) " +
-                "FROM " + table + " " +
-                "WHERE preg_no = ?";
+                        "FROM " + table + " " +
+                        "WHERE preg_no = ?";
 
         try(PreparedStatement stmt = db_con.prepareStatement(query)){
             stmt.setString(1, preg_no);
@@ -245,9 +245,9 @@ public class EpisodeDAO {
 
         // only update if the episode is still as it was when the form was opened
         String query =  "UPDATE pregnancies " +
-                "SET edd = ?, eddsrc = ?, leadwrk = ?, remarks = ? " +
-                "WHERE preg_no = ? AND edd <=> ? AND eddsrc <=> ? " +
-                "AND leadwrk = ? AND remarks <=> ?";
+                        "SET edd = ?, eddsrc = ?, leadwrk = ?, remarks = ? " +
+                        "WHERE preg_no = ? AND edd <=> ? AND eddsrc <=> ? " +
+                        "AND leadwrk = ? AND remarks <=> ?";
 
         try(PreparedStatement stmt = db_con.prepareStatement(query)){
             stmt.setDate(1, edd == null ? null : Date.valueOf(edd));

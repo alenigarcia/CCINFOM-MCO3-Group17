@@ -66,8 +66,8 @@ public class WomanDAO {
     // check in the database whether a woman with this reference exists.
     public static boolean referenceExists(Connection db_con, String woman_no) throws SQLException{
         String query =  "SELECT 1 " +
-                "FROM women " +
-                "WHERE woman_no = ?";
+                        "FROM women " +
+                        "WHERE woman_no = ?";
 
         try(PreparedStatement stmt = db_con.prepareStatement(query)){
             stmt.setString(1, woman_no);
