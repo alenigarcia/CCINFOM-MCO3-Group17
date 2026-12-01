@@ -293,6 +293,35 @@ public class ReferralDAO {
         return null;
     }
 
+    public boolean isValidReferralDate(String refNo, LocalDate newDate) {
+
+        String sql = """
+            SELECT NOT EXISTS (
+                SELECT 1
+                FROM appointments a
+                JOIN referrals r ON a.ref_no = r.ref_no
+                WHERE r.ref_no = ?
+                  AND DATE(a.bookedat) < ?
+            ) AS valid_date
+            """;
+
+        try (Connection connection = DBconnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, refNo);
+            statement.setDate(2, java.sql.Date.valueOf(newDate));
+
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() && rs.getBoolean("valid_date");
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+
 
     //check whether a member2.database.referral can move to a requested state
     public boolean isValidReferralState(String refNo, String newState) {

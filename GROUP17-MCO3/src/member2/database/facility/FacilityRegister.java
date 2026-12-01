@@ -18,7 +18,7 @@ public class FacilityRegister extends JFrame {
 
         setTitle("Facility Register");
         setSize(1100, 600);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
 
         //main panel
@@ -289,7 +289,7 @@ public class FacilityRegister extends JFrame {
                 new JComboBox<>(new String[]{"Active", "Inactive"});
 
         //load member2.database.facility types
-        for (LookupItem type : facilityDAO.getFacilityTypes()) {
+        for (LookupItem type : facilityDAO.getFacilityTypesForEdit()) {
             typeCombo.addItem(type);
 
             if (type.getCode().equals(facility.getFtCode())) {
@@ -367,14 +367,16 @@ public class FacilityRegister extends JFrame {
         );
 
         // ud member2.database
-        if (facilityDAO.updateFacility(updatedFacility)) {
+        if (facilityDAO.updateFacility(updatedFacility, facility)) {
 
             JOptionPane.showMessageDialog(this, "Facility successfully updated!");
             loadFacilities();
-        } else {
-
-            JOptionPane.showMessageDialog(this, "Unable to update member2.database.facility. Please check the member2.database details.",
-                    "Error", JOptionPane.ERROR_MESSAGE);
+         } else {
+        JOptionPane.showMessageDialog(
+                this,
+                "Unable to update facility. It may have been modified by another user. Please refresh and try again.",
+                "Update Failed",
+                JOptionPane.WARNING_MESSAGE);
         }
     }
 

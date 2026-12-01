@@ -57,6 +57,7 @@ public class ReferralRegister extends JFrame {
         editButton.addActionListener(e -> showEditReferralForm());
         deleteButton.addActionListener(e -> deleteSelectedReferral());
         refreshButton.addActionListener(e -> loadReferrals());
+        viewButton.addActionListener(e -> showReferralDetails());
 
         searchField = new JTextField(15);
         startDateField = new JTextField(10);
@@ -168,7 +169,11 @@ public class ReferralRegister extends JFrame {
         List<String[]> episodes = referralDAO.getPregnancyEpisodes();
 
         for (String[] episode : episodes) {
-            episodeCombo.addItem(new ChoiceItem(episode[0], episode[0] + " - Woman: " + episode[1]));
+            String displayText = episode[0] + " | Woman Reference: " + episode[1];
+
+            episodeCombo.addItem(
+                    new ChoiceItem(episode[0], displayText)
+            );
         }
 
         //load active receiving facilities only
@@ -345,7 +350,6 @@ public class ReferralRegister extends JFrame {
 
 
     private void showEditReferralForm() {
-
         int selectedRow = referralTable.getSelectedRow();
 
         if (selectedRow == -1) {
@@ -456,8 +460,16 @@ public class ReferralRegister extends JFrame {
                     "The issue date cannot be earlier than the pregnancy enrollment date.");
             return;
         }
+        //validate issue date against linked appointment booking dates
+        if (!referralDAO.isValidReferralDate(refNo, issueDate)) {
+            JOptionPane.showMessageDialog(this,
+                    "The issue date cannot be later than an appointment's booking date linked to this referral.",
+                    "Invalid Issue Date",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
 
-        // Cancellation requires remarks
+        //cancellation requires remarks
         if ("Cancelled".equals(newState) && newRemarks.isEmpty()) {
             JOptionPane.showMessageDialog(this,
                     "Please provide a cancellation explanation.");

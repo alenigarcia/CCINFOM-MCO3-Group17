@@ -163,39 +163,58 @@ public class FacilityDAO {
         }
         return null;
     }
-    //updates if changed anything
-    public boolean updateFacility(Facility facility) {
+
+    //updates facility
+    public boolean updateFacility(Facility facility, Facility originalFacility) {
         String sql = """
-                UPDATE facilities
-                SET facname = ?, 
-                    ft_code = ?, address = ?,
-                    citycode = ?, contact = ?,
-                    phone = ?, facstat = ? 
-                 WHERE fac_no = ?
-        """;
+            UPDATE facilities
+            SET facname = ?,
+                ft_code = ?,
+                address = ?,
+                citycode = ?,
+                contact = ?,
+                phone = ?,
+                facstat = ?
+            WHERE fac_no = ?
+              AND facname <=> ?
+              AND ft_code <=> ?
+              AND address <=> ?
+              AND citycode <=> ?
+              AND contact <=> ?
+              AND phone <=> ?
+              AND facstat <=> ?
+            """;
+
         try (Connection connection = DBconnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
+            // New values
             statement.setString(1, facility.getFacName());
             statement.setString(2, facility.getFtCode());
             statement.setString(3, facility.getAddress());
             statement.setString(4, facility.getCityCode());
             statement.setString(5, facility.getContact());
-
-            if (facility.getPhone() == null || facility.getPhone().isBlank()) {
-                statement.setNull(6, Types.VARCHAR);
-            } else {
-                statement.setString(6, facility.getPhone());
-            }
+            statement.setString(6, facility.getPhone());
             statement.setString(7, facility.getFacStat());
             statement.setString(8, facility.getFacNo());
 
+            // Original values
+            statement.setString(9, originalFacility.getFacName());
+            statement.setString(10, originalFacility.getFtCode());
+            statement.setString(11, originalFacility.getAddress());
+            statement.setString(12, originalFacility.getCityCode());
+            statement.setString(13, originalFacility.getContact());
+            statement.setString(14, originalFacility.getPhone());
+            statement.setString(15, originalFacility.getFacStat());
+
             return statement.executeUpdate() == 1;
+
         } catch (SQLException e) {
             e.printStackTrace();
             return false;
         }
     }
+
 
     //add new member2.database.facility
     public boolean addFacility(Facility facility) {
@@ -293,6 +312,36 @@ public class FacilityDAO {
         }
         return facilityTypes;
     }
+
+    public List<LookupItem> getFacilityTypesForEdit() {
+        List<LookupItem> facilityTypes = new ArrayList<>();
+
+        String sql = """
+            SELECT ft_code, ft_name
+            FROM factype
+            ORDER BY ft_code
+            """;
+
+        try (Connection connection = DBconnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet rs = statement.executeQuery()) {
+
+            while (rs.next()) {
+                facilityTypes.add(
+                        new LookupItem(
+                                rs.getString("ft_code"),
+                                rs.getString("ft_name")
+                        )
+                );
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        return facilityTypes;
+    }
+
 
     //get cities for dropdown
     public List<LookupItem> getCities(){

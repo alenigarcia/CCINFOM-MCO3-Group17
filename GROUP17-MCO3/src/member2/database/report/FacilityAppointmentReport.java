@@ -130,7 +130,19 @@ public class FacilityAppointmentReport extends JFrame {
         JScrollPane scrollPane = new JScrollPane(reportTable);
         scrollPane.setBorder(BorderFactory.createTitledBorder("Report Results"));
 
-        add(scrollPane, BorderLayout.CENTER);
+        JLabel notesLabel = new JLabel(
+                "Notes: Facility states shown are current, not as of the end date. "
+                        + "Appointment counts are based on the selected scheduled-date range. "
+                        + "Historical appointment activity does not establish current facility availability."
+        );
+
+        notesLabel.setFont(new Font("Arial", Font.PLAIN, 11));
+
+        JPanel resultsPanel = new JPanel(new BorderLayout());
+        resultsPanel.add(scrollPane, BorderLayout.CENTER);
+        resultsPanel.add(notesLabel, BorderLayout.SOUTH);
+
+        add(resultsPanel, BorderLayout.CENTER);
 
         //load filter optionss
         loadDropdownOptions();
