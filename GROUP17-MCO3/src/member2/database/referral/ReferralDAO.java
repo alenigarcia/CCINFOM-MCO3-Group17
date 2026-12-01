@@ -363,7 +363,7 @@ public class ReferralDAO {
                         SELECT 1
                         FROM appointments a
                         WHERE a.ref_no = r.ref_no
-                          AND a.apptstat IN ('Scheduled', 'Rescheduled')
+                          AND a.apptstat = 'Scheduled'
                     )
                     AND NOT EXISTS (
                         SELECT 1
